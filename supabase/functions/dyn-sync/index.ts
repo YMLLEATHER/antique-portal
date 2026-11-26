@@ -25,11 +25,11 @@ const WT: Record<string, string> = {
   "Level 1": "l1", "Level 2": "l2", "Level 3": "l3", "Level 4": "l4",
   "Half leather": "half", "Stickers": "labels", "New spine": "spine", "Box": "box",
 };
-const DONE_STATES = ["invoiced", "returned"];
+const DONE_STATES = ["invoiced", "returned", "cancelled"];   // cancelled (WORK FLOOR 11/23): book goes to History; "Reactivate book" brings it back to In work
 // readable Dyntechs states for the YML tag in the portal (customers don't see it)
 const STATE_LABEL: Record<string, string> = {
   expected: "Expected (not received)", received: "Received", shelf: "On shelf", asus: "Asus", a: "Station A", b: "Station B",
-  c: "Station C", g: "Station G", finish: "Finishing", ready: "Ready", invoiced: "Invoiced", returned: "Returned",
+  c: "Station C", g: "Station G", finish: "Finishing", ready: "Ready", invoiced: "Invoiced", returned: "Returned", cancelled: "Cancelled",
 };
 const TXT = ["x_spine_top", "x_spine_middle", "x_spine_bottom", "x_front_text", "x_front_name"];
 const TXT_LABEL: Record<string, string> = { x_spine_top: "spine top", x_spine_middle: "spine middle", x_spine_bottom: "spine bottom", x_front_text: "front text", x_front_name: "name line" };
@@ -227,7 +227,7 @@ Deno.serve(async (req) => {
         book_no: no ?? b.book_no,
         locked: !!(c.x_width_cm && c.x_height_cm) || done,
         hist_status: done ? "done" : "in_work",
-        hist_detail: done ? (c.x_state === "returned" ? "Returned" : "Invoiced") : `Dyntechs: ${STATE_LABEL[c.x_state] || c.x_state}${no ? " · " + no : ""}`,
+        hist_detail: done ? (c.x_state === "returned" ? "Returned" : c.x_state === "cancelled" ? "Cancelled" : "Invoiced") : `Dyntechs: ${STATE_LABEL[c.x_state] || c.x_state}${no ? " · " + no : ""}`,
         received_on: c.x_received_date || null,
       };
       if (!b.dyn_id) upd.dyn_id = c.id;   // sheet rows: remember the card (needed for priority)
