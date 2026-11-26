@@ -208,11 +208,14 @@
 
         <label class="chk"><input type="checkbox" id="isfolder" onchange="prepLevels();toggles()"> Folder binding (choose Level 1–4 above)</label>
         <div class="box hidden" id="folderbox">
+          <div style="display:flex;gap:8px;align-items:center;font-size:.82rem"><span style="color:var(--muted)">Paper size in</span>
+            <select id="paperUnit" onchange="paperUnitChanged()" style="width:auto;padding:5px 8px"><option value="cm">cm</option><option value="in">inches</option></select></div>
           <div class="row3">
-            <div><label>Paper width (cm)</label><input type="number" id="paperW" min="0" step="0.1"></div>
-            <div><label>Paper height (cm)</label><input type="number" id="paperH" min="0" step="0.1"></div>
+            <div><label>Paper width (<span class="pu">cm</span>)</label><input type="number" id="paperW" min="0" step="0.1" oninput="paperHint()"></div>
+            <div><label>Paper height (<span class="pu">cm</span>)</label><input type="number" id="paperH" min="0" step="0.1" oninput="paperHint()"></div>
             <div><label>Plastic sleeves</label><input type="number" id="sleeves" min="0" value="0"></div>
           </div>
+          <div class="hint" id="paperConv"></div>
         </div>
 
         <input type="checkbox" id="isbox" class="hidden">
@@ -542,10 +545,13 @@ function renderList(){
     if (b.name_line) t.push(`<span class="tag" dir="auto">Name: ${esc(b.name_line)}</span>`);
     if (b.level) t.push(`<span class="tag">${esc(b.level === 'Box' ? 'Box (quote)' : b.level)}</span>`);
     if (b.set_name) t.push(`<span class="tag" dir="auto">Set: ${esc(b.set_name)}${b.vol ? ' · Vol ' + b.vol + (b.vol_total ? '/' + b.vol_total : '') : ''}</span>`);
-    if (b.is_folder) t.push(`<span class="tag">Folder${b.paper_w||b.paper_h ? ' ' + (b.paper_w||'?') + '×' + (b.paper_h||'?') + ' cm' : ''}${b.sleeves ? ' · ' + b.sleeves + ' sleeves' : ''}</span>`);
+    if (b.is_folder) t.push(`<span class="tag">Folder${b.paper_w||b.paper_h ? ' ' + (b.paper_w||'?') + '×' + (b.paper_h||'?') + ' cm (' + inch(b.paper_w) + '×' + inch(b.paper_h) + ' in)' : ''}${b.sleeves ? ' · ' + b.sleeves + ' sleeves' : ''}</span>`);
     if (b.is_box) t.push(`<span class="tag">Box${[b.box_w,b.box_h,b.box_d].some(x=>x) ? ' ' + [b.box_w,b.box_h,b.box_d].map(x=>x||'?').join('×') + ' cm' : ''}${b.box_note ? ' · ' + esc(b.box_note) : ''}</span>`);
     if (b.half_leather && b.level !== 'Half leather') t.push('<span class="tag">Half leather</span>');
     if (b.stickers && b.level !== 'Stickers') t.push('<span class="tag">Stickers</span>');
+    if (b.ordered_on) t.push(`<span class="tag past" title="Date of the order">Ordered ${b.ordered_before ? 'before ' : ''}${md(b.ordered_on)}</span>`);
+    else if (b.sheet_ref && curTab !== 'draft') t.push('<span class="tag past">From sheet</span>');
+    if (b.received_on && curTab !== 'draft') t.push(`<span class="tag past" title="Received at YML">Received ${md(b.received_on)}</span>`);
     const title = b.spine_top || b.spine_mid || (b.is_folder ? 'Folder' : b.is_box ? 'Box' : '—');
     const canDel = curTab === 'draft';
     const canMove = curTab !== 'hist' && moveTargets(b).length && (grp ? grp : [b]).every(x => x.origin === 'portal' && !x.locked);   // until measurements
@@ -612,6 +618,23 @@ async function doSet(){
   el('setSaveBtn').disabled = false;
   if (error) return msg('setMsg', 'Could not save: ' + error.message);
   closeSet(); setBooks.forEach(b => selected.delete(b.id)); await loadBooks(); renderList();
+}
+
+/* ---------- dates + folder paper size (cm or inches; always saved in cm) ---------- */
+function md(d){ const p = String(d).slice(0, 10).split('-'); return p.length === 3 ? `${+p[1]}/${+p[2]}/${p[0].slice(2)}` : d; }
+function inch(cm){ return cm ? Math.round(cm / 2.54 * 10) / 10 : '?'; }
+function toCm(v){ return v == null ? null : (el('paperUnit').value === 'in' ? Math.round(v * 2.54 * 10) / 10 : v); }
+let paperUnitPrev = 'cm';
+function paperUnitChanged(){
+  const u = el('paperUnit').value;
+  if (u !== paperUnitPrev) ['paperW', 'paperH'].forEach(id => { const v = num(id); if (v != null) el(id).value = u === 'in' ? Math.round(v / 2.54 * 100) / 100 : Math.round(v * 2.54 * 10) / 10; });
+  paperUnitPrev = u; document.querySelectorAll('.pu').forEach(x => x.textContent = u === 'in' ? 'inches' : 'cm'); paperHint();
+}
+function paperHint(){
+  const w = num('paperW'), h = num('paperH'), u = el('paperUnit').value;
+  if (w == null && h == null) { el('paperConv').textContent = ''; return; }
+  const cw = toCm(w), ch = toCm(h);
+  el('paperConv').textContent = u === 'in' ? `= ${cw ?? '?'} × ${ch ?? '?'} cm` : `= ${inch(cw)} × ${inch(ch)} inches`;
 }
 
 /* ---------- High priority (only lists with profiles.can_priority) ---------- */
@@ -808,6 +831,7 @@ function render(){
 
 function clearForm(){
   ['ref','t_top','t_mid','t_bot','t_front','t_name','setname','notes','paperW','paperH','boxW','boxH','boxD','boxnote','volno'].forEach(id => el(id).value = '');
+  el('paperUnit').value = 'cm'; paperUnitChanged();
   ['isfolder','isbox','isset','samemid','samebot'].forEach(id => el(id).checked = false);
   el('level').value = 'Level 2'; el('qty').value = '1'; el('vol').value = '2'; el('sleeves').value = '0';
   volData = []; window._smid = ''; window._sbot = ''; msg('fMsg', ''); formDirty = false;
@@ -830,7 +854,7 @@ function prepForm(){
   toggles(); showTab('add'); window.scrollTo(0, 0);
 }
 /* Unfinished new book stays until Cancel or Save (kept per book list, also after closing the page) */
-const DRAFT_F = ['ref','t_top','t_mid','t_bot','t_front','t_name','setname','notes','paperW','paperH','boxW','boxH','boxD','boxnote','volno','level','qty','vol','sleeves'];
+const DRAFT_F = ['ref','t_top','t_mid','t_bot','t_front','t_name','setname','notes','paperUnit','paperW','paperH','boxW','boxH','boxD','boxnote','volno','level','qty','vol','sleeves'];
 const DRAFT_C = ['isfolder','isbox','isset','samemid','samebot'];
 let formDirty = false, draftT = null; const memDraft = {};
 const dKey = () => 'yml_draft_' + (profile ? profile.id : '');
@@ -850,6 +874,7 @@ function loadDraft(){
   const d = dGet(); if (!d) return false;
   clearForm();
   DRAFT_F.forEach(i => { if (i === 'level') el('level').dataset.want = d.v.level || ''; else if (d.v[i] != null) el(i).value = d.v[i]; });
+  paperUnitPrev = el('paperUnit').value; document.querySelectorAll('.pu').forEach(x => x.textContent = paperUnitPrev === 'in' ? 'inches' : 'cm'); paperHint();
   DRAFT_C.forEach(i => el(i).checked = !!d.c[i]);
   volData = d.volData || []; window._smid = d.smid || ''; window._sbot = d.sbot || ''; formDirty = true;
   return true;
@@ -889,7 +914,7 @@ function fill(b){
   el('t_front').value = b.front_text||''; el('t_name').value = b.name_line||'';
   el('level').innerHTML = '<option></option>'; el('level').value = '';
   el('level').dataset.want = b.half_leather ? 'Half leather' : b.stickers ? 'Stickers' : b.is_box && !b.level ? 'Box' : (b.level || 'Level 2');
-  el('isfolder').checked = !!b.is_folder; el('paperW').value = b.paper_w ?? ''; el('paperH').value = b.paper_h ?? ''; el('sleeves').value = b.sleeves ?? '0';
+  el('isfolder').checked = !!b.is_folder; el('paperUnit').value = 'cm'; paperUnitChanged(); el('paperW').value = b.paper_w ?? ''; el('paperH').value = b.paper_h ?? ''; paperHint(); el('sleeves').value = b.sleeves ?? '0';
   el('isbox').checked = !!b.is_box; el('boxW').value = b.box_w ?? ''; el('boxH').value = b.box_h ?? ''; el('boxD').value = b.box_d ?? ''; el('boxnote').value = b.box_note||'';
   el('isset').checked = !!b.set_name; el('setname').value = b.set_name||''; el('vol').value = b.vol_total || 2; el('volno').value = b.vol || '';
   el('notes').value = b.notes||'';
@@ -903,7 +928,7 @@ function rowFromForm(){
     spine_top: val('t_top') || null, spine_mid: val('t_mid') || null, spine_bot: val('t_bot') || null,
     front_text: val('t_front') || null, name_line: val('t_name') || null, level: val('level') || null,
     half_leather: val('level') === 'Half leather', stickers: val('level') === 'Stickers',
-    is_folder: el('isfolder').checked, paper_w: el('isfolder').checked ? num('paperW') : null, paper_h: el('isfolder').checked ? num('paperH') : null,
+    is_folder: el('isfolder').checked, paper_w: el('isfolder').checked ? toCm(num('paperW')) : null, paper_h: el('isfolder').checked ? toCm(num('paperH')) : null,
     sleeves: el('isfolder').checked ? num('sleeves') : null,
     is_box: el('isbox').checked, box_w: el('isbox').checked ? num('boxW') : null, box_h: el('isbox').checked ? num('boxH') : null,
     box_d: el('isbox').checked ? num('boxD') : null, box_note: el('isbox').checked ? (val('boxnote') || null) : null,
