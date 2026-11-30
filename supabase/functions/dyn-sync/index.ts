@@ -47,7 +47,7 @@ function setKey(b: any, p: any) { return b.set_name ? `${b.set_name} · ${p.dyn_
 function cardVals(b: any, p: any) {
   const notes: string[] = [];
   if (b.notes) notes.push(b.notes);
-  if (b.is_folder) notes.push(`FOLDER: paper ${b.paper_w ?? "?"}×${b.paper_h ?? "?"} cm, ${b.sleeves ?? 0} plastic sleeves ($${sleevesPrice(b.sleeves)})`);
+  if (b.is_folder) notes.push(`FOLDER: paper ${b.paper_w ?? "?"}×${b.paper_h ?? "?"} cm, ${b.sleeves ?? 0} plastic sleeves`);   // no price on the card – workers see it (Yehuda 11/30)
   if (b.is_box) notes.push(`BOX (price by quote): ${[b.box_w, b.box_h, b.box_d].map((x: number) => x ?? "?").join("×")} cm${b.box_note ? " – " + b.box_note : ""}`);
   if (b.ref) notes.push(`Customer ref: ${b.ref}`);
   if (b.set_name && b.vol) notes.push(`Set: ${b.set_name} – vol ${b.vol}${b.vol_total ? "/" + b.vol_total : ""}`);
