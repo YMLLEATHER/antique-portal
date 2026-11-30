@@ -754,7 +754,7 @@ function renderFixes(){
     return `<div class="fx"><div class="hd"><span class="st ${r.status}">${r.status}</span><b>${esc(p ? p.name : '')}</b>`
       + `${b.book_no ? `<span class="bno">${esc(b.book_no)}</span>` : ''}<span>${new Date(r.created_at).toLocaleDateString()}</span></div>`
       + `<div class="rq"><b dir="auto">${esc(title)}</b><br>🔁 ${esc(ISSUE[r.issue] || r.issue)}${r.where_parts && r.where_parts.length ? ' — ' + esc(r.where_parts.map(w => WHERE[w] || w).join(', ')) : ''}`
-      + `${r.note ? `<br><span dir="auto">“${esc(r.note)}”</span>` : ''}</div>`
+      + `${r.note ? `<br><span dir="auto">“${esc(r.note)}”</span>` : ''}${r.redo_book_id ? `<br><span class="tag fix">↻ Redo opened in In work (portal #${r.redo_book_id}) → Dyntechs card on next sync</span>` : (r.status === 'open' ? '<br><span style="font-size:.75rem;color:var(--muted)">Accept = opens a redo book in In work and a card in Dyntechs</span>' : '')}</div>`
       + `<div class="ctl"><select id="fxc${r.id}"><option value="">Who pays? —</option><option value="1"${r.yml_charge === true ? ' selected' : ''}>Customer pays</option><option value="0"${r.yml_charge === false ? ' selected' : ''}>Our mistake (free)</option></select></div>`
       + `<textarea id="fxn${r.id}" dir="auto" placeholder="Note to customer (optional)">${esc(r.yml_note || '')}</textarea>`
       + `<div class="ctl">${r.status === 'open' ? btn('accepted', '✓ Accept', 'primary') + btn('rejected', '✕ Reject', 'danger') : ''}`
